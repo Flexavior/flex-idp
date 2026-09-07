@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Signing keys — NEVER commit (private JWK = full token-minting capability)
+keys/
+*.jwk
+*.pem
+private.*
+
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
