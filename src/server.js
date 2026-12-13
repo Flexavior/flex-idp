@@ -1,6 +1,6 @@
 "use strict";
 /**
- * CXOD Identity — reusable IdP-style SSO.
+ * IAD Identity — reusable IdP-style SSO.
  *
  * Authorization Code flow:
  *   1. Browser -> /oauth/login/:provider
@@ -30,13 +30,13 @@ async function start(cfg) {
   // Surface the #1 SSO misconfiguration early instead of failing mid-login.
   if (store.mode === "api" && !cfg.userStore.apiUrl) {
     console.warn(
-      "[cxo-idp] USER_STORE_MODE=api but USER_STORE_API_URL is empty — SSO logins will fail.\n" +
+      "[iad-idp] USER_STORE_MODE=api but USER_STORE_API_URL is empty — SSO logins will fail.\n" +
       "          Set it to the business system's link endpoint (e.g. flex-gatekeeper /link),\n" +
       "          or set USER_STORE_MODE=memory for a local-only test."
     );
   }
   if (cfg.allowedDomains.length) {
-    console.log(`[cxo-idp] SSO domain allowlist: ${cfg.allowedDomains.join(", ")}`);
+    console.log(`[iad-idp] SSO domain allowlist: ${cfg.allowedDomains.join(", ")}`);
   }
 
   /**
@@ -238,7 +238,7 @@ async function start(cfg) {
     // user-agent here is the dashboard's own server-to-server fetch ("node").
     const userAgent = req.headers["x-user-agent"] || req.headers["user-agent"] || "";
 
-    // 1) Ask the business system to verify credentials + CXO role (password never
+    // 1) Ask the business system to verify credentials + dashboard role (password never
     //    leaves the vhost; the gatekeeper runs Hash::check against its own users).
     let identity;
     try {
@@ -341,11 +341,11 @@ if (require.main === module) {
   Promise.resolve(start(config))
     .then((app) => {
       app.listen(config.port, () => {
-        console.log(`[cxo-idp] listening on ${config.issuer} (port ${config.port}, userStore=${config.userStore.mode})`);
+        console.log(`[iad-idp] listening on ${config.issuer} (port ${config.port}, userStore=${config.userStore.mode})`);
       });
     })
     .catch((e) => {
-      console.error("[cxo-idp] startup error", e);
+      console.error("[iad-idp] startup error", e);
       process.exit(1);
     });
 }

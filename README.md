@@ -120,8 +120,3 @@ flex-idp/               ← this is the microservice root (its own Git repo)
   point at the gatekeeper's `verify-password` endpoint; `USER_STORE_API_URL` stays the
   **`/link`** endpoint (SSO). The two are separate endpoints with separate purposes.
 - Env reads happen once at startup — **restart the IdP** after editing `.env`.
-
-## License
-This project is licensed under the MIT License. 
-
-"# Flexavior-IdP"

@@ -8,7 +8,7 @@ module.exports = {
   port: Number(process.env.IDP_PORT || 4100),
   issuer: process.env.IDP_ISSUER || "http://localhost:4100",
   appUrl: process.env.APP_URL || "http://localhost:3000",
-  clientId: process.env.SERVICE_CLIENT_ID || "cxod-dashboard",
+  clientId: process.env.SERVICE_CLIENT_ID || "user-dashboard",
   clientSecret: process.env.SERVICE_CLIENT_SECRET || "local-dev-secret",
   jwk: {
     privatePath: resolvePath(process.env.IDP_PRIVATE_JWK, "./keys/private.jwk"),
