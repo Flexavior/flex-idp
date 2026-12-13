@@ -3,7 +3,52 @@
 Use your host’s **secret / env** UI (Render, DigitalOcean App Platform, Fly.io, etc.).  
 Do **not** commit `.env` or `keys/private.jwk` to GitHub.
 
-> **Serverless / ephemeral disks:** This service is a **long-running Express** app with **MySQL** and **file-based JWK** paths. Pure function-only hosts (no writable disk, no always-on TCP) are a poor fit unless you add code to load JWK from env JSON. On PaaS, mount signing keys as **secret files** and point `IDP_PRIVATE_JWK` / `IDP_PUBLIC_JWK` at those paths (same key pair on every instance).
+## JWK storage tiers (`IDP_JWK_MODE`)
+
+| Tier | Mode | When to use |
+| ---- | ---- | ----------- |
+| **Prototype / test** | `local` (default) + `IDP_JWK_ALLOW_GENERATE=1` | Ephemeral disk OK; missing files → new RSA pair (service providers must refresh JWKS) |
+| **Enterprise mount** | `local` + `IDP_JWK_ALLOW_GENERATE=0` + mounted paths | PaaS secret files at `IDP_PRIVATE_JWK` / `IDP_PUBLIC_JWK` |
+| **Enterprise env** | `env` | `IDP_PRIVATE_JWK_JSON` + `IDP_PUBLIC_JWK_JSON` (minified JWK, platform secret store) |
+| **Enterprise S3** | `s3` | Private bucket, SSE-KMS; load **once at startup** (`npm install` includes optional `@aws-sdk/client-s3`) |
+
+```bash
+# Generate files locally, then upload to S3 or copy to mount:
+npm run keys
+aws s3 cp keys/private.jwk s3://YOUR-BUCKET/idp/private.jwk --sse aws:kms
+aws s3 cp keys/public.jwk  s3://YOUR-BUCKET/idp/public.jwk  --sse aws:kms
+```
+
+### `IDP_JWK_MODE=local` (default)
+
+| Variable | Purpose |
+| -------- | ------- |
+| `IDP_PRIVATE_JWK` | Path to private JWK file |
+| `IDP_PUBLIC_JWK` | Path to public JWK file |
+| `IDP_JWK_ALLOW_GENERATE` | `1` = create keys if missing (dev); `0` = fail closed (prod mount) |
+
+### `IDP_JWK_MODE=env`
+
+| Variable | Purpose |
+| -------- | ------- |
+| `IDP_PRIVATE_JWK_JSON` | Full RSA private JWK as one-line JSON string |
+| `IDP_PUBLIC_JWK_JSON` | Full RSA public JWK as one-line JSON string |
+
+### `IDP_JWK_MODE=s3`
+
+| Variable | Purpose |
+| -------- | ------- |
+| `IDP_JWK_S3_BUCKET` | Bucket name (required) |
+| `IDP_JWK_S3_PRIVATE_KEY` | Object key (default `idp/private.jwk`) |
+| `IDP_JWK_S3_PUBLIC_KEY` | Object key (default `idp/public.jwk`) |
+| `AWS_REGION` or `IDP_JWK_S3_REGION` | Region |
+| `IDP_JWK_S3_ENDPOINT` | Optional (MinIO / S3-compatible) |
+| `IDP_JWK_S3_FORCE_PATH_STYLE` | Set `1` for some S3-compatible endpoints |
+| Credentials | **Prefer IAM role** on the workload; else `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in secrets only |
+
+Do **not** rely on wiped `./keys/` with `ALLOW_GENERATE=1` in production — that mints a **new** pair and disconnects all service providers until JWKS align.
+
+Operator detail: IAD workspace `MANUAL.md` §2.3.
 
 ## Required for production (SSO + gatekeeper link)
 
@@ -14,8 +59,7 @@ Do **not** commit `.env` or `keys/private.jwk` to GitHub.
 | `APP_URL` | Dashboard / SPA origin (HTTPS) — browser redirect after login |
 | `SERVICE_CLIENT_ID` | Must match consumer’s `IDP_CLIENT_ID` |
 | `SERVICE_CLIENT_SECRET` | Must match consumer’s `IDP_CLIENT_SECRET` — platform **secret** |
-| `IDP_PRIVATE_JWK` | Path to RSA private JWK file (mount from secrets) |
-| `IDP_PUBLIC_JWK` | Path to RSA public JWK file |
+| `IDP_JWK_MODE` | `s3` or `env` or `local` with `IDP_JWK_ALLOW_GENERATE=0` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | If Google SSO enabled |
 | `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | If Facebook SSO enabled |
 | `USER_STORE_MODE` | `api` for production |
@@ -51,13 +95,27 @@ Register exactly:
 | -------- | ---- |
 | `USER_STORE_MODE=memory` | No gatekeeper — dev only |
 | Omit `IDP_DB_HOST` | In-memory IdP store — dev only |
+| `IDP_JWK_MODE=local` + `IDP_JWK_ALLOW_GENERATE=1` | Ephemeral prototype OK |
+
+## Node.js runtime
+
+| Setting | Recommendation |
+| ------- | ---------------- |
+| `engines` (repo) | `>=20.11.0` — do not deploy on **Node 18** (EOL) |
+| PaaS | **Node 22 LTS** (`NODE_VERSION=22` or platform equivalent) |
+| Install | `npm ci --omit=dev` |
+
+See [security-supply-chain.md](security-supply-chain.md) for `npm audit` / CVE override policy.
 
 ## Start command example (Render / DO)
 
 ```bash
-# Map platform PORT if the host does not set IDP_PORT for you
 export IDP_PORT=${PORT:-4100}
+# Enterprise example:
+# export IDP_JWK_MODE=s3
+# export IDP_JWK_S3_BUCKET=flexavior-idp-secrets-prod
+# export AWS_REGION=ap-southeast-1
 npm start
 ```
 
-Generate keys **once** locally (`npm run keys`), store **private** key in the platform secret file mount, never in git.
+Generate keys **once** locally (`npm run keys`), upload to S3 or mount on the platform, never commit to git.

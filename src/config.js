@@ -11,8 +11,22 @@ module.exports = {
   clientId: process.env.SERVICE_CLIENT_ID || "user-dashboard",
   clientSecret: process.env.SERVICE_CLIENT_SECRET || "local-dev-secret",
   jwk: {
+    // local = file paths (prototype / mounted volume); env = JSON in env; s3 = enterprise object store
+    mode: (process.env.IDP_JWK_MODE || "local").toLowerCase(),
+    // local only: auto-generate missing keys (1 for dev/ephemeral). Enterprise: set 0.
+    allowGenerate: process.env.IDP_JWK_ALLOW_GENERATE !== "0",
     privatePath: resolvePath(process.env.IDP_PRIVATE_JWK, "./keys/private.jwk"),
     publicPath: resolvePath(process.env.IDP_PUBLIC_JWK, "./keys/public.jwk"),
+    privateJson: process.env.IDP_PRIVATE_JWK_JSON || "",
+    publicJson: process.env.IDP_PUBLIC_JWK_JSON || "",
+    s3: {
+      bucket: process.env.IDP_JWK_S3_BUCKET || "",
+      privateKey: process.env.IDP_JWK_S3_PRIVATE_KEY || "idp/private.jwk",
+      publicKey: process.env.IDP_JWK_S3_PUBLIC_KEY || "idp/public.jwk",
+      region: process.env.AWS_REGION || process.env.IDP_JWK_S3_REGION || "us-east-1",
+      endpoint: process.env.IDP_JWK_S3_ENDPOINT || "",
+      forcePathStyle: process.env.IDP_JWK_S3_FORCE_PATH_STYLE === "1",
+    },
   },
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID || "",

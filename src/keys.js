@@ -1,35 +1,18 @@
 "use strict";
-const fs = require("fs");
-const path = require("path");
 const crypto = require("crypto");
+const { resolveJwkPair, readJwkFiles } = require("./jwk-load");
 
 /**
- * Key storage uses standard JSON Web Key (JWK) files for portability.
- * We use Node's native KeyObject export/import (format:'jwk') so the JWKs work
- * directly with crypto.createSign / createVerify.
+ * Key storage uses standard JSON Web Key (JWK) for portability.
+ * Load tier: IDP_JWK_MODE=local | env | s3 (see docs/deploy-platform-env.md).
  */
 
 async function ensureJwkFiles(cfg) {
-  fs.mkdirSync(path.dirname(cfg.jwk.privatePath), { recursive: true });
-
-  if (fs.existsSync(cfg.jwk.privatePath) && fs.existsSync(cfg.jwk.publicPath)) {
-    return readJwkPair(cfg);
-  }
-
-  // Generate a fresh RSA key pair and export both keys as JWK (sync, native).
-  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const privateJwk = privateKey.export({ format: "jwk" });
-  const publicJwk = publicKey.export({ format: "jwk" });
-
-  writeJsonAtomic(cfg.jwk.privatePath, privateJwk);
-  writeJsonAtomic(cfg.jwk.publicPath, publicJwk);
-  return { privateJwk, publicJwk };
+  return resolveJwkPair(cfg);
 }
 
 function readJwkPair(cfg) {
-  const privateJwk = JSON.parse(fs.readFileSync(cfg.jwk.privatePath, "utf8"));
-  const publicJwk = JSON.parse(fs.readFileSync(cfg.jwk.publicPath, "utf8"));
-  return { privateJwk, publicJwk };
+  return readJwkFiles(cfg);
 }
 
 async function toPrivateKeyObject(privateJwk) {
@@ -37,12 +20,6 @@ async function toPrivateKeyObject(privateJwk) {
 }
 async function toPublicKeyObject(publicJwk) {
   return crypto.createPublicKey({ key: publicJwk, format: "jwk" });
-}
-
-function writeJsonAtomic(filePath, obj) {
-  const tmp = `${filePath}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), "utf8");
-  fs.renameSync(tmp, filePath);
 }
 
 // ---------------- RS256 JWT primitives ----------------

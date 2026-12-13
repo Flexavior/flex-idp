@@ -1,0 +1,10 @@
+﻿{
+    "cr":  "CR-2026-12-13-flex-idp-release-deploy",
+    "tik":  [
+                "TIK-2026-12-13-001-github-release"
+            ],
+    "synced_at_utc":  "2026-12-13T18:13:09.3770806Z",
+    "sync_mode":  "incremental",
+    "source_root":  "c:\\laragon\\www\\IAD",
+    "mirror_destination":  "P:\\ghUpload\\flex-idp"
+}

@@ -17,7 +17,8 @@ User dashboard; any application may consume its `/oauth/*` + `/jwks` contract.
 - Falls back to **in-memory storage** when no DB/API is configured (dev only).
 
 ## Stack
-- Node.js **>= 18** + Express
+- Node.js **>= 20.11** (production: **22 LTS**) + Express **4.22+**
+- Supply chain: `npm audit --omit=dev` gate; see [docs/security-supply-chain.md](docs/security-supply-chain.md)
 - `mysql2` for the IdP's own `idp_db`
 - Node native `crypto` (RSA-JWK) — no external JWT library
 
@@ -42,7 +43,7 @@ See `.env.example` for the full list. Key groups:
 | Group | Variables |
 | ----- | --------- |
 | Server | `IDP_PORT`, `IDP_ISSUER`, `APP_URL`, `SERVICE_CLIENT_ID`, `SERVICE_CLIENT_SECRET` |
-| Keys | `IDP_PRIVATE_JWK`, `IDP_PUBLIC_JWK` |
+| Keys | `IDP_JWK_MODE` (`local` \| `env` \| `s3`), `IDP_JWK_ALLOW_GENERATE`, paths or JSON/S3 vars — see [docs/deploy-platform-env.md](docs/deploy-platform-env.md) |
 | SSO | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` |
 | IdP DB | `IDP_DB_HOST`, `IDP_DB_PORT`, `IDP_DB_USER`, `IDP_DB_PASSWORD`, `IDP_DB_NAME`, `IDP_DB_AUTO_SCHEMA` |
 | User link | `USER_STORE_MODE`, `USER_STORE_API_URL`, `USER_STORE_API_KEY` |
@@ -79,6 +80,13 @@ browser → GET /oauth/login/google
 }
 ```
 Expected `2xx` response `{ data: { id, email?, name?, role? } }` — `id` becomes the JWT `sub`.
+
+## Governance (release / deploy)
+
+| Doc | Purpose |
+| ----- | ------- |
+| [docs/change-requests/CR-2026-12-13-flex-idp-release-deploy.md](docs/change-requests/CR-2026-12-13-flex-idp-release-deploy.md) | GitHub + server deploy DoD |
+| [docs/tickets/INDEX.md](docs/tickets/INDEX.md) | Executable TIKs (release, deploy, security backlog) |
 
 ## Deploy (Render / DigitalOcean)
 - Bind `IDP_PORT` (Render sets `PORT`; map it to `IDP_PORT`).

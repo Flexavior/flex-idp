@@ -9,12 +9,18 @@
     "keys": "node scripts/generate-keys.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20.11.0"
+  },
+  "overrides": {
+    "qs": "^6.16.0"
   },
   "dependencies": {
-    "express": "^4.21.2",
+    "express": "^4.22.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "mysql2": "^3.11.5"
+  },
+  "optionalDependencies": {
+    "@aws-sdk/client-s3": "^3.700.0"
   }
 }
