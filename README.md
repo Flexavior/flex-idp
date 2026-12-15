@@ -7,6 +7,12 @@ business user **only through a third-party API** (e.g. a Laravel backend).
 This folder is a **self-contained microservice / own repo**. It has no dependency on the
 User dashboard; any application may consume its `/oauth/*` + `/jwks` contract.
 
+**Production host:** `https://flexidp.flexavior.com` — OAuth verified app, public
+`/privacy-policy` + `/terms-of-service`, JWT issuer for service providers. The static
+Flexavior v4 site on S3 is **not** an OAuth redirect endpoint; see
+[docs/google-oauth-verification.md](docs/google-oauth-verification.md) and
+[docs/oauth-sp-jwt-contract.md](docs/oauth-sp-jwt-contract.md).
+
 ## Features
 - Authorization-Code SSO: **Google** and **Facebook**.
 - Own private database **`idp_db`** (accounts, one-time codes, audit) — separate from the

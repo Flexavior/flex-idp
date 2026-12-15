@@ -29,6 +29,12 @@ npm audit --omit=dev
 node -e "require('./src/config')"
 ```
 
+## CVE-2026-140097 (Vite dev server — not in flex-idp runtime)
+
+**CVE-2026-140097** affects **Vite** (and vite-plus) when the **development server** is exposed to the network (`--host` / `server.host`). flex-idp is **Express-only** in production (`npm start`); it does **not** depend on Vite. **No action on flex-idp ship** for this CVE.
+
+If other repos in the Flexavior workspace use Vite locally, upgrade to patched releases (e.g. 6.4.6+, 7.3.8+, 8.1.7+) and keep dev servers on `127.0.0.1`.
+
 ## CVE notes (express / qs)
 
 - **GHSA-jqcg-44mw-7w3h** (`proxy-addr`) — relevant to trusted proxy IP; patch via updated Express transitive deps.

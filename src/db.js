@@ -45,13 +45,31 @@ async function createIdpStore(cfg) {
   };
 
   const consumeCode = async (otp) => {
-    const [rows] = await pool.query(
-      "SELECT * FROM auth_codes WHERE code = ? AND used_at IS NULL AND expires_at > NOW() LIMIT 1",
+    const [upd] = await pool.query(
+      "UPDATE auth_codes SET used_at = NOW() WHERE code = ? AND used_at IS NULL AND expires_at > NOW()",
       [otp]
     );
-    if (!rows.length) return null;
-    await pool.query("UPDATE auth_codes SET used_at = NOW() WHERE code = ?", [otp]);
-    return rows[0];
+    if (!upd || !upd.affectedRows) return null;
+    const [rows] = await pool.query(
+      "SELECT code, account_id, token, expires_at FROM auth_codes WHERE code = ? LIMIT 1",
+      [otp]
+    );
+    return rows.length ? rows[0] : null;
+  };
+
+  const saveOAuthState = async (state, provider, expiresAt) => {
+    await pool.query(
+      "INSERT INTO oauth_states (state, provider, expires_at) VALUES (?, ?, ?)",
+      [state, provider, expiresAt]
+    );
+  };
+
+  const consumeOAuthState = async (state, provider) => {
+    const [del] = await pool.query(
+      "DELETE FROM oauth_states WHERE state = ? AND provider = ? AND expires_at > NOW()",
+      [state, provider]
+    );
+    return !!(del && del.affectedRows);
   };
 
   const audit = async (ev) => {
@@ -98,6 +116,8 @@ async function createIdpStore(cfg) {
     pool,
     saveCode,
     consumeCode,
+    saveOAuthState,
+    consumeOAuthState,
     audit,
     activeSessionFrom,
     createSession,
@@ -113,6 +133,7 @@ async function createIdpStore(cfg) {
 
 function memoryStore() {
   const codes = new Map();
+  const oauthStates = new Map(); // state -> { provider, expiresAt }
   const sessions = new Map(); // accountId -> { ip, userAgent }
   return {
     async saveCode(otp, accountId, token, expiresAt) {
@@ -124,6 +145,16 @@ function memoryStore() {
       codes.delete(otp);
       if (new Date(entry.expires_at).getTime() <= Date.now()) return null;
       return entry;
+    },
+    async saveOAuthState(state, provider, expiresAt) {
+      oauthStates.set(state, { provider, expiresAt: new Date(expiresAt) });
+    },
+    async consumeOAuthState(state, provider) {
+      const row = oauthStates.get(state);
+      if (!row || row.provider !== provider) return false;
+      oauthStates.delete(state);
+      if (row.expiresAt.getTime() <= Date.now()) return false;
+      return true;
     },
     async audit() {},
     async activeSessionFrom(accountId, ip) {
@@ -173,6 +204,13 @@ async function applySchema(pool, dbName) {
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         expires_at TIMESTAMP NOT NULL,
         used_at TIMESTAMP NULL
+      ) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS oauth_states (
+        state CHAR(64) NOT NULL PRIMARY KEY,
+        provider VARCHAR(32) NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        expires_at TIMESTAMP NOT NULL,
+        KEY idx_oauth_state_exp (expires_at)
       ) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS audit_events (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

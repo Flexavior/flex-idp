@@ -4,9 +4,22 @@ require("dotenv").config();
 
 const resolve = (p) => (p && path.isAbsolute(p)) ? p : path.resolve(__dirname, "..", p || "");
 
+const defaultIssuer = process.env.IDP_ISSUER || "http://localhost:4100";
+
 module.exports = {
   port: Number(process.env.IDP_PORT || 4100),
-  issuer: process.env.IDP_ISSUER || "http://localhost:4100",
+  issuer: defaultIssuer,
+  brand: {
+    // Google OAuth consent screen & public pages (recommended: Flexavior IDP)
+    appName: process.env.IDP_APP_NAME || "Flexavior IDP",
+    supportEmail: process.env.IDP_SUPPORT_EMAIL || "enquiry@flexavior.com",
+    enquiryUrl:
+      process.env.IDP_ENQUIRY_URL || "https://www.flexavior.com/generalEnquiryGCP",
+    policyUpdated: process.env.IDP_POLICY_UPDATED || "2026-12-15",
+    logoUrl:
+      process.env.IDP_LOGO_URL ||
+      (defaultIssuer.replace(/\/$/, "") + "/brand/logo.svg"),
+  },
   appUrl: process.env.APP_URL || "http://localhost:3000",
   clientId: process.env.SERVICE_CLIENT_ID || "user-dashboard",
   clientSecret: process.env.SERVICE_CLIENT_SECRET || "local-dev-secret",
@@ -58,6 +71,8 @@ module.exports = {
   //                  DENIES a new login from a different public IP.
   sessionTtlS: Number(process.env.IDP_SESSION_TTL || 3600),
   sessionPolicy: process.env.IDP_SESSION_POLICY || "single-geo",
+  // Behind TLS reverse proxy (PaaS): set IDP_TRUST_PROXY=1 so req.ip uses X-Forwarded-For.
+  trustProxy: parseTrustProxy(process.env.IDP_TRUST_PROXY),
   // The IdP's OWN database (idp_db). Separate from the business database.
   idpDb: {
     host: process.env.IDP_DB_HOST || "localhost",
@@ -74,4 +89,14 @@ module.exports = {
 function resolvePath(p, fallback) {
   if (!p) return path.resolve(__dirname, "..", fallback);
   return path.isAbsolute(p) ? p : path.resolve(__dirname, "..", p);
+}
+
+function parseTrustProxy(raw) {
+  if (raw == null || raw === "") return false;
+  const s = String(raw).trim().toLowerCase();
+  if (s === "0" || s === "false" || s === "no") return false;
+  if (s === "1" || s === "true" || s === "yes") return 1;
+  const n = Number(s);
+  if (Number.isFinite(n) && n >= 0) return n;
+  return false;
 }

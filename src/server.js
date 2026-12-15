@@ -12,7 +12,9 @@
  * JWKS endpoint lets any other project verify tokens directly.
  */
 const express = require("express");
+const path = require("path");
 const crypto = require("crypto");
+const { registerLegalRoutes } = require("./legal-pages");
 const { createJwkFiles, toPrivateKey, signJwt } = require("./keys");
 const oauth = require("./oauth");
 const { createStoreLink } = require("./store");
@@ -134,6 +136,10 @@ async function start(cfg) {
 
   const app = express();
   app.disable("x-powered-by");
+  if (cfg.trustProxy !== false) {
+    app.set("trust proxy", cfg.trustProxy);
+  }
+  const resolveClientIp = createClientIpResolver(cfg);
   app.use(express.json());
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -142,7 +148,11 @@ async function start(cfg) {
     next();
   });
 
-  app.get("/health", (req, res) => res.json({ ok: true, issuer: cfg.issuer }));
+  app.get("/health", (req, res) => res.json({ ok: true, issuer: cfg.issuer, app: cfg.brand.appName }));
+
+  const publicDir = path.join(__dirname, "..", "public");
+  app.use("/brand", express.static(path.join(publicDir, "brand"), { maxAge: "1h", fallthrough: true }));
+  registerLegalRoutes(app, cfg);
 
   // Public signing keys for downstream verifiers.
   app.get("/jwks", async (req, res) => {
@@ -151,10 +161,18 @@ async function start(cfg) {
   });
 
   // Start SSO for a provider.
-  app.get("/oauth/login/:provider", (req, res) => {
-    const provider = providerByName(req.params.provider);
-    const redirectUri = `${cfg.issuer}/oauth/callback/${req.params.provider}`;
-    res.redirect(provider.authUri(redirectUri, randomToken(32)));
+  app.get("/oauth/login/:provider", async (req, res) => {
+    const providerName = req.params.provider;
+    const provider = providerByName(providerName);
+    const redirectUri = `${cfg.issuer}/oauth/callback/${providerName}`;
+    const state = randomToken(32);
+    try {
+      await db.saveOAuthState(state, providerName, new Date(Date.now() + 10 * 60 * 1000));
+    } catch (e) {
+      console.warn("[idp] saveOAuthState failed", e.message);
+      return res.status(503).send({ error: "oauth_state_unavailable" });
+    }
+    res.redirect(provider.authUri(redirectUri, state));
   });
 
   // OAuth provider calls back here.
@@ -164,6 +182,9 @@ async function start(cfg) {
     const state = req.query.state;
     if (!code || !state) return res.status(400).send({ error: "missing_parameters" });
     try {
+      const stateOk = await db.consumeOAuthState(state, providerName).catch(() => false);
+      if (!stateOk) return res.status(400).send({ error: "invalid_state" });
+
       const provider = providerByName(providerName);
       const redirectUri = `${cfg.issuer}/oauth/callback/${providerName}`;
       const profile = await provider.profile(code, redirectUri);
@@ -184,7 +205,7 @@ async function start(cfg) {
           account,
           provider: profile.provider,
           email: account.email || profile.email,
-          ip: clientIp(req),
+          ip: resolveClientIp(req),
           userAgent: req.headers["user-agent"] || "",
         });
       } catch (e) {
@@ -233,7 +254,7 @@ async function start(cfg) {
       return res.status(501).send({ error: "password_login_not_configured", detail: "USER_STORE_PASSWORD_URL not set" });
     }
 
-    const ip = clientIp(req);
+    const ip = resolveClientIp(req);
     // Prefer the browser UA forwarded by the dashboard (x-user-agent); the raw
     // user-agent here is the dashboard's own server-to-server fetch ("node").
     const userAgent = req.headers["x-user-agent"] || req.headers["user-agent"] || "";
@@ -317,14 +338,14 @@ function sha256(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
 }
 
-/** Best-effort public client IP, honouring a trusted reverse proxy. */
-function clientIp(req) {
-  const fwd = req.headers["x-forwarded-for"];
-  if (typeof fwd === "string" && fwd) {
-    const first = fwd.split(",")[0].trim();
-    if (first) return first;
-  }
-  return req.ip || "";
+/** Client IP: use Express `req.ip` only when trust proxy is enabled in config. */
+function createClientIpResolver(cfg) {
+  return function resolveClientIp(req) {
+    if (cfg.trustProxy !== false) {
+      if (req.ip) return req.ip;
+    }
+    return req.socket && req.socket.remoteAddress ? req.socket.remoteAddress : "";
+  };
 }
 
 /** True when the profile email ends with one of the configured @domains. */

@@ -60,6 +60,17 @@ CREATE TABLE IF NOT EXISTS auth_codes (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
+-- 3b) oauth_states — CSRF / login CSRF protection for OAuth provider redirects.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS oauth_states (
+  state       CHAR(64)      NOT NULL PRIMARY KEY,
+  provider    VARCHAR(32)   NOT NULL,
+  created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at  TIMESTAMP     NOT NULL,
+  KEY idx_oauth_state_exp (expires_at)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
 -- 4) sessions  — opaque refresh/session tokens (hashed), if enabled.
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS sessions (

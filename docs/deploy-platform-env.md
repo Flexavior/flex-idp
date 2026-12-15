@@ -54,8 +54,13 @@ Operator detail: IAD workspace `MANUAL.md` §2.3.
 
 | Variable | Purpose |
 | -------- | ------- |
-| `IDP_ISSUER` | Public HTTPS base URL of the IdP (e.g. `https://idp.example.com`) — used in JWT `iss` and OAuth redirect URIs |
+| `IDP_ISSUER` | Public HTTPS base URL of the IdP (e.g. `https://flexidp.flexavior.com`) — used in JWT `iss` and OAuth redirect URIs |
+| `IDP_APP_NAME` | OAuth consent / public pages title (default `Flexavior IDP`) |
+| `IDP_SUPPORT_EMAIL` | Support & privacy contact on `/privacy-policy` |
+| `IDP_LOGO_URL` | HTTPS logo URL for HTML pages (default `{IDP_ISSUER}/brand/logo.svg`; use `…/logo.png` for Google after uploading `public/brand/logo.png`) |
+| `IDP_POLICY_UPDATED` | Display date on legal pages |
 | `IDP_PORT` | Listen port — on many platforms set **`IDP_PORT=$PORT`** (Render/DO inject `PORT`) |
+| `IDP_TRUST_PROXY` | Set **`1`** behind TLS load balancer so `req.ip` / single-geo policy use the real client IP (never trust `X-Forwarded-For` without this) |
 | `APP_URL` | Dashboard / SPA origin (HTTPS) — browser redirect after login |
 | `SERVICE_CLIENT_ID` | Must match consumer’s `IDP_CLIENT_ID` |
 | `SERVICE_CLIENT_SECRET` | Must match consumer’s `IDP_CLIENT_SECRET` — platform **secret** |
@@ -79,7 +84,7 @@ Operator detail: IAD workspace `MANUAL.md` §2.3.
 | -------- | ------------- |
 | `IDP_SESSION_TTL` | `3600` (or policy-driven) |
 | `IDP_SESSION_POLICY` | `single-geo` |
-| `IDP_DB_AUTO_SCHEMA` | `0` after first deploy (apply `schema/idp_db.sql` once) |
+| `IDP_DB_AUTO_SCHEMA` | `0` after first deploy (apply `schema/idp_db.sql` once; includes `oauth_states` for OAuth CSRF) |
 | `IDP_ALLOWED_DOMAINS` | Comma-separated email domains, or empty if link API gates access |
 
 ## OAuth redirect URIs (provider consoles)
@@ -88,6 +93,10 @@ Register exactly:
 
 - `{IDP_ISSUER}/oauth/callback/google`
 - `{IDP_ISSUER}/oauth/callback/facebook`
+
+**Not** `www.flexavior.com` — the static S3 kit cannot handle provider callbacks.  
+Google verification URLs: [google-oauth-verification.md](./google-oauth-verification.md).  
+SP JWT contract: [oauth-sp-jwt-contract.md](./oauth-sp-jwt-contract.md).
 
 ## Local / CI only
 
