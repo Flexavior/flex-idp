@@ -11,7 +11,7 @@ module.exports = {
   issuer: defaultIssuer,
   brand: {
     // Google OAuth consent screen & public pages (recommended: Flexavior IDP)
-    appName: process.env.IDP_APP_NAME || "Flexavior IDP",
+    appName: process.env.IDP_APP_NAME || "FlexaviorIDP",
     supportEmail: process.env.IDP_SUPPORT_EMAIL || "enquiry@flexavior.com",
     enquiryUrl:
       process.env.IDP_ENQUIRY_URL || "https://www.flexavior.com/generalEnquiryGCP",

@@ -22,12 +22,12 @@ Registering `https://www.flexavior.com/auth/google/callback` in Google Cloud **o
 
 | Field | Value |
 |-------|--------|
-| **App name** | **Flexavior IDP** (console may truncate; avoid typos like “Flexaviro”) |
+| **App name** | **FlexaviorIDP** (must match home page `<h1>` via `IDP_APP_NAME`) |
 | **User support email** | `enquiry@flexavior.com` |
 | **App logo** | `https://flexidp.flexavior.com/brand/logo.png` (120×120; replace file in `public/brand/`) |
 | **Application home page** | `https://flexidp.flexavior.com/` |
-| **Application privacy policy** | `https://flexidp.flexavior.com/privacy-policy` |
-| **Terms of service** | `https://flexidp.flexavior.com/terms-of-service` |
+| **Application privacy policy** | `https://flexidp.flexavior.com/privacy-policy` or `…/privacy_policy` (both served) |
+| **Terms of service** | `https://flexidp.flexavior.com/terms-of-service` or `…/terms_of_service` |
 | **Authorized domains** | `flexavior.com` |
 
 Scopes (typical): `openid`, `email`, `profile` (as required by your Google client configuration in `src/oauth.js`).

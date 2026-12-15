@@ -55,7 +55,7 @@ Operator detail: IAD workspace `MANUAL.md` §2.3.
 | Variable | Purpose |
 | -------- | ------- |
 | `IDP_ISSUER` | Public HTTPS base URL of the IdP (e.g. `https://flexidp.flexavior.com`) — used in JWT `iss` and OAuth redirect URIs |
-| `IDP_APP_NAME` | OAuth consent / public pages title (default `Flexavior IDP`) |
+| `IDP_APP_NAME` | OAuth consent screen name and public `<h1>` (default `FlexaviorIDP`) |
 | `IDP_SUPPORT_EMAIL` | Support & privacy contact on `/privacy-policy` |
 | `IDP_LOGO_URL` | HTTPS logo URL for HTML pages (default `{IDP_ISSUER}/brand/logo.svg`; use `…/logo.png` for Google after uploading `public/brand/logo.png`) |
 | `IDP_POLICY_UPDATED` | Display date on legal pages |
