@@ -10,8 +10,10 @@ User dashboard; any application may consume its `/oauth/*` + `/jwks` contract.
 **Production host:** `https://flexidp.flexavior.com` — OAuth verified app, public
 `/privacy-policy` + `/terms-of-service`, JWT issuer for service providers. The static
 Flexavior v4 site on S3 is **not** an OAuth redirect endpoint; see
-[docs/google-oauth-verification.md](docs/google-oauth-verification.md) and
-[docs/oauth-sp-jwt-contract.md](docs/oauth-sp-jwt-contract.md).
+[docs/google-oauth-verification.md](docs/google-oauth-verification.md),
+[docs/oauth-sp-jwt-contract.md](docs/oauth-sp-jwt-contract.md),
+[docs/sp-integration-procedure.md](docs/sp-integration-procedure.md) (**standard SP integration steps**),
+and [docs/sp-integration-design.md](docs/sp-integration-design.md).
 
 ## Features
 - Authorization-Code SSO: **Google** and **Facebook**.
@@ -50,7 +52,7 @@ See `.env.example` for the full list. Key groups:
 | ----- | --------- |
 | Server | `IDP_PORT`, `IDP_ISSUER`, `APP_URL`, `SERVICE_CLIENT_ID`, `SERVICE_CLIENT_SECRET` |
 | Keys | `IDP_JWK_MODE` (`local` \| `env` \| `s3`), `IDP_JWK_ALLOW_GENERATE`, paths or JSON/S3 vars — see [docs/deploy-platform-env.md](docs/deploy-platform-env.md) |
-| SSO | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` |
+| SSO | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (**required**). Facebook optional later: `IDP_ENABLE_FACEBOOK=1` plus `FACEBOOK_APP_*` |
 | IdP DB | `IDP_DB_HOST`, `IDP_DB_PORT`, `IDP_DB_USER`, `IDP_DB_PASSWORD`, `IDP_DB_NAME`, `IDP_DB_AUTO_SCHEMA` |
 | User link | `USER_STORE_MODE`, `USER_STORE_API_URL`, `USER_STORE_API_KEY` |
 
@@ -82,10 +84,16 @@ browser → GET /oauth/login/google
   "email": "...",
   "name": "...",
   "picture": "...",
+  "email_verified": true,
   "verified": true
 }
 ```
 Expected `2xx` response `{ data: { id, email?, name?, role? } }` — `id` becomes the JWT `sub`.
+
+## Integrate a service provider
+
+Follow **[docs/sp-integration-procedure.md](docs/sp-integration-procedure.md)**.
+It lists prerequisites and the **numbered steps on the SP side** (env, routes, token exchange, JWT checks, smoke tests), plus IdP and gatekeeper steps.
 
 ## Governance (release / deploy)
 

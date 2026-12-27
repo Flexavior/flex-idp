@@ -20,6 +20,7 @@ Platform: set `NODE_VERSION=22` (Render/DO) or equivalent.
 | Target | **0 vulnerabilities** at ship gates |
 | Express 4.x + `qs` | `package.json` **`overrides.qs: ^6.16.0`** — clears GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw (Express 4.22.2 still declares `~6.15.1`; override pins patched tree) |
 | Prior fixes | `npm audit fix` — body-parser, proxy-addr (high/critical) via Express 4.22.2 tree |
+| mysql2 GHSA-f763-mv98-7rv9 / CVE-2026-139877 | Pin **`mysql2@^3.25.0`** (lockfile ≥ 3.25.0). Text-protocol `query()` escaping is unsafe on servers with `NO_BACKSLASH_ESCAPES`. `execute()` was unaffected; IdP uses `pool.query()` with placeholders — still upgrade. |
 
 Re-run after any dependency bump:
 

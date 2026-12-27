@@ -26,13 +26,15 @@ function createStoreLink(cfg) {
   return {
     mode,
     async findOrCreate(profile) {
-      const key = profile.email || profile.providerId;
+      const ext = profile.externalId || profile.providerId || "x";
+      const key = `${profile.provider || "?"}:${ext}`;
       if (map.has(key)) return map.get(key);
       const rec = {
-        id: `u-${String(profile.externalId || profile.providerId || "x").slice(0, 12)}`,
+        id: `u-${String(ext).slice(0, 12)}`,
         email: profile.email || "",
         name: profile.name || "",
         role: "viewer",
+        emailVerified: profile.emailVerified === true,
       };
       map.set(key, rec);
       return rec;
@@ -52,7 +54,8 @@ function createStoreLink(cfg) {
  *     email:      "<verified email>",
  *     name:       "<display name>",
  *     picture:    "<url>",
- *     verified:   <bool>
+ *     verified:        <bool>  (legacy — same as email_verified)
+ *     email_verified:  <bool>  (OIDC §5.1)
  *   }
  *
  * RESPONSE (2xx): { data: { id: <business user id>, email?, name?, role? } }
@@ -77,7 +80,8 @@ async function byApi(cfg, profile) {
       email: profile.email || "",
       name: profile.name || "",
       picture: profile.picture || "",
-      verified: profile.verified === true,
+      verified: profile.emailVerified === true,
+      email_verified: profile.emailVerified === true,
     }),
   });
 

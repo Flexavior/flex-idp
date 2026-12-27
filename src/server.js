@@ -51,7 +51,7 @@ async function start(cfg) {
    *   - on allow: write a sessions row (ip + user-agent) + audit "login.success".
    * Passwords NEVER reach this IdP — identity is attested by the business system.
    */
-  async function issueAuthenticatedLogin({ account, provider, email, ip, userAgent }) {
+  async function issueAuthenticatedLogin({ account, provider, email, emailVerified, ip, userAgent }) {
     let sessionCheck = null;
     if (cfg.sessionPolicy === "single-geo" && account && account.id != null) {
       sessionCheck = await db.activeSessionFrom(account.id, ip).catch(() => null);
@@ -95,6 +95,7 @@ async function start(cfg) {
       {
         sub: account.id,
         email: account.email || email || "",
+        email_verified: emailVerified === true,
         name: account.name || "",
         picture: (account && account.picture) || "",
         provider,
@@ -163,7 +164,13 @@ async function start(cfg) {
   // Start SSO for a provider.
   app.get("/oauth/login/:provider", async (req, res) => {
     const providerName = req.params.provider;
-    const provider = providerByName(providerName);
+    let provider;
+    try {
+      provider = providerByName(providerName);
+    } catch (e) {
+      const code = e.code === 501 ? 501 : 400;
+      return res.status(code).send({ error: e.message || "unsupported_provider" });
+    }
     const redirectUri = `${cfg.issuer}/oauth/callback/${providerName}`;
     const state = randomToken(32);
     try {
@@ -185,13 +192,35 @@ async function start(cfg) {
       const stateOk = await db.consumeOAuthState(state, providerName).catch(() => false);
       if (!stateOk) return res.status(400).send({ error: "invalid_state" });
 
-      const provider = providerByName(providerName);
+      let provider;
+      try {
+        provider = providerByName(providerName);
+      } catch (e) {
+        const code = e.code === 501 ? 501 : 400;
+        return res.status(code).send({ error: e.message || "unsupported_provider" });
+      }
       const redirectUri = `${cfg.issuer}/oauth/callback/${providerName}`;
       const profile = await provider.profile(code, redirectUri);
 
       // Google/Facebook SSO is an extra service restricted to authorized domains.
       if (cfg.allowedDomains.length && !emailDomainAllowed(profile.email, cfg.allowedDomains)) {
         return res.status(403).send({ error: "domain_not_allowed", detail: "This email domain is not authorized for SSO" });
+      }
+
+      if (cfg.requireEmailVerified && profile.emailVerified !== true) {
+        await db.audit({
+          accountId: null,
+          action: "login.email_unverified",
+          provider: profile.provider,
+          outcome: "deny",
+          ip: resolveClientIp(req),
+          userAgent: req.headers["user-agent"] || "",
+          detail: { external_id: profile.externalId },
+        }).catch(() => {});
+        return res.status(403).send({
+          error: "email_not_verified",
+          detail: "OIDC email_verified must be true for account linking",
+        });
       }
 
       const account = await store.findOrCreate(profile);
@@ -205,6 +234,7 @@ async function start(cfg) {
           account,
           provider: profile.provider,
           email: account.email || profile.email,
+          emailVerified: profile.emailVerified === true,
           ip: resolveClientIp(req),
           userAgent: req.headers["user-agent"] || "",
         });
@@ -288,6 +318,7 @@ async function start(cfg) {
 
     // 2) Enforce single-geo session + mint JWT + audit (password path).
     try {
+      const pwEmailVerified = identity.email_verified === true || identity.emailVerified === true;
       const issued = await issueAuthenticatedLogin({
         account: {
           id: identity.id,
@@ -297,6 +328,7 @@ async function start(cfg) {
         },
         provider: "local", // business-system credential login
         email: identity.email || email,
+        emailVerified: pwEmailVerified,
         ip,
         userAgent,
       });
@@ -321,6 +353,11 @@ function providerByName(name) {
     return oauth.google(cfg.google);
   }
   if (name === "facebook") {
+    if (!cfg.facebook.enabled) {
+      const err = new Error("facebook_sso_disabled");
+      err.code = 501;
+      throw err;
+    }
     if (!cfg.facebook.appId || !cfg.facebook.appSecret) throw new Error("FACEBOOK_APP_ID / SECRET missing");
     return oauth.facebook(cfg.facebook);
   }

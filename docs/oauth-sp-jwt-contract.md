@@ -26,14 +26,15 @@ Production issuer: **`https://flexidp.flexavior.com`**.
 
 `POST {IDP_ISSUER}/oauth/token`
 
-Request body (JSON, as implemented in flex-idp):
+The **SP backend** (never the browser) sends JSON:
 
-- `grant_type`: authorization code grant
-- `code`: one-time code from redirect to `APP_URL/callback`
-- `client_id`: registered SP id (`SERVICE_CLIENT_ID` per deployment; multi-SP is a product extension)
+- `otp`: one-time code from the redirect to `{APP_URL}/api/auth/callback?otp=…`
+- `client_id`: registered SP id (`SERVICE_CLIENT_ID` / SP `IDP_CLIENT_ID`)
 - `client_secret`: matching secret
 
-Response: JWT access token (RS256) and metadata (see server implementation).
+Response: `{ "access_token", "token_type": "Bearer", "expires_in" }`.
+
+Full SP-side procedure (config, routes, verify, smoke): [sp-integration-procedure.md](./sp-integration-procedure.md).
 
 ## JWT verification (SP)
 
@@ -46,9 +47,19 @@ Response: JWT access token (RS256) and metadata (see server implementation).
 | `iss` | Must equal `IDP_ISSUER` (e.g. `https://flexidp.flexavior.com`) |
 | `aud` | Must include this SP’s `client_id` |
 | `exp` / `nbf` | Within clock skew tolerance |
-| `sub` | Stable account id from gatekeeper-linked user store |
+| `sub` | Stable account id from gatekeeper-linked user store (provider subject → gatekeeper `id`; **not** email) |
+| `email_verified` | OIDC §5.1 **JSON boolean** only. flex-idp emits `true` or `false`, never the string `"true"`. **`true` only** when Google userinfo has `email_verified === true`. Facebook (optional, later) stays `false`. **Missing or false means not verified.** SPs MUST require boolean `true` (do not accept the string `"true"`). |
 
-Typical payload fields: `sub`, `email`, `name`, `picture`, `provider`, `role`.
+Typical payload fields: `sub`, `email`, `email_verified`, `name`, `picture`, `provider`, `role`, `aud`, `iss`, `iat`, `exp`.
+
+### User-store link body (gatekeeper)
+
+`POST USER_STORE_API_URL` includes `email_verified` (and legacy `verified` with the same boolean) so linking can fail closed when the OP did not verify the mailbox.
+
+### Relying party norm
+
+- Do not treat `email` as a stable primary key (Google: use OIDC `sub` / linked business `id` in JWT `sub`).
+- Do not merge accounts on email alone when `email_verified` is not `true`.
 
 ## Trust boundaries
 
@@ -65,3 +76,5 @@ SP and IdP must agree on:
 - `APP_URL` on IdP (post-login redirect target for the registered dashboard or app)
 
 See [deploy-platform-env.md](./deploy-platform-env.md) for full variable list.
+
+Standalone apps integrate with this **same** contract. Follow **[sp-integration-procedure.md](./sp-integration-procedure.md)** for numbered steps on the **service provider** side (and IdP / gatekeeper). Architecture notes: [sp-integration-design.md](./sp-integration-design.md).

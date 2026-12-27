@@ -1,57 +1,14 @@
 "use strict";
 /**
  * OAuth2 Authorization-Code flow client for Google and Facebook.
- * Confirmed profiles are normalized into { externalId, provider, email, name, picture }.
+ * Profiles: { externalId, provider, email, name, picture, emailVerified }.
  * Tokens (id_token / userinfo) are fetched strictly server-side.
+ *
+ * Google email_verified is taken only from userinfo (boolean true).
+ * ID token payloads are not trusted unless signature-verified; this client
+ * does not OR an unsigned id_token into emailVerified.
  */
-
-async function exchangeProviderToken(cfg) {
-  // Returns an object with two methods: profile() and authUri()
-  return {
-    authUri(redirectUri, state, scope) {
-      const params = new URLSearchParams({
-        client_id: cfg.clientId,
-        redirect_uri: redirectUri,
-        response_type: "code",
-        scope: scope || "openid email profile",
-        state,
-        access_type: "online",
-        prompt: "consent",
-      });
-      return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-    },
-    async profile(code, redirectUri) {
-      const tokenResp = await fetch("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          code,
-          client_id: clientId,
-          client_secret: clientSecret,
-          redirect_uri: redirectUri,
-          grant_type: "authorization_code",
-        }),
-      });
-      const token = await tokenResp.json();
-      if (!tokenResp.ok || !token.access_token) throw new Error("Google token exchange failed");
-
-      const userResp = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-      const me = await userResp.json();
-      if (!userResp.ok || !me.sub) throw new Error("Google userinfo failed");
-
-      return {
-        externalId: me.sub,
-        provider: "google",
-        email: me.email || "",
-        name: me.name || me.given_name || "",
-        picture: me.picture || "",
-        verified: me.email_verified !== false,
-      };
-    },
-  };
-}
+const { normalizeGoogleProfile, normalizeFacebookProfile } = require("./oidc-claims");
 
 module.exports = {
   google(opts) {
@@ -88,14 +45,8 @@ module.exports = {
         });
         const me = await userResp.json();
         if (!userResp.ok || !me.sub) throw new Error("Google userinfo failed");
-        return {
-          externalId: me.sub,
-          provider: "google",
-          email: me.email || "",
-          name: me.name || me.given_name || "",
-          picture: me.picture || "",
-          verified: me.email_verified !== false,
-        };
+
+        return normalizeGoogleProfile(me);
       },
     };
   },
@@ -132,14 +83,7 @@ module.exports = {
         );
         const me = await userResp.json();
         if (!userResp.ok || !me.id) throw new Error("Facebook profile failed");
-        return {
-          externalId: me.id,
-          provider: "facebook",
-          email: me.email || "",
-          name: me.name || "",
-          picture: (me.picture && me.picture.data && me.picture.data.url) || "",
-          verified: false,
-        };
+        return normalizeFacebookProfile(me);
       },
     };
   },

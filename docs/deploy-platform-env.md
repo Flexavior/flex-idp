@@ -65,8 +65,9 @@ Operator detail: IAD workspace `MANUAL.md` §2.3.
 | `SERVICE_CLIENT_ID` | Must match consumer’s `IDP_CLIENT_ID` |
 | `SERVICE_CLIENT_SECRET` | Must match consumer’s `IDP_CLIENT_SECRET` — platform **secret** |
 | `IDP_JWK_MODE` | `s3` or `env` or `local` with `IDP_JWK_ALLOW_GENERATE=0` |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | If Google SSO enabled |
-| `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | If Facebook SSO enabled |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | **Required** for Google SSO (must-have IdP capability) |
+| `IDP_ENABLE_FACEBOOK` | Optional later phase; default off. Set `1` only with Facebook app credentials |
+| `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | Only when `IDP_ENABLE_FACEBOOK=1` |
 | `USER_STORE_MODE` | `api` for production |
 | `USER_STORE_API_URL` | Gatekeeper **link** endpoint (SSO) |
 | `USER_STORE_API_KEY` | Bearer key for gatekeeper — **secret** |
@@ -86,6 +87,7 @@ Operator detail: IAD workspace `MANUAL.md` §2.3.
 | `IDP_SESSION_POLICY` | `single-geo` |
 | `IDP_DB_AUTO_SCHEMA` | `0` after first deploy (apply `schema/idp_db.sql` once; includes `oauth_states` for OAuth CSRF) |
 | `IDP_ALLOWED_DOMAINS` | Comma-separated email domains, or empty if link API gates access |
+| `IDP_REQUIRE_EMAIL_VERIFIED` | Default **on** (`1`) — reject SSO link when OIDC `email_verified` is not `true`; set `0` for local experiments only |
 
 ## OAuth redirect URIs (provider consoles)
 

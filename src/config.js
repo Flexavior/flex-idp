@@ -48,6 +48,8 @@ module.exports = {
   facebook: {
     appId: process.env.FACEBOOK_APP_ID || "",
     appSecret: process.env.FACEBOOK_APP_SECRET || "",
+    // Optional later phase. Default off: Graph has no OIDC email_verified.
+    enabled: process.env.IDP_ENABLE_FACEBOOK === "1",
   },
   // Google/Facebook SSO is an "extra" service for authorized domains only.
   // Empty list = no domain restriction (the business link API still gates access).
@@ -71,6 +73,8 @@ module.exports = {
   //                  DENIES a new login from a different public IP.
   sessionTtlS: Number(process.env.IDP_SESSION_TTL || 3600),
   sessionPolicy: process.env.IDP_SESSION_POLICY || "single-geo",
+  // OIDC §5.1: block user-store link when email_verified is not true (set 0 to allow dev only).
+  requireEmailVerified: process.env.IDP_REQUIRE_EMAIL_VERIFIED !== "0",
   // Behind TLS reverse proxy (PaaS): set IDP_TRUST_PROXY=1 so req.ip uses X-Forwarded-For.
   trustProxy: parseTrustProxy(process.env.IDP_TRUST_PROXY),
   // The IdP's OWN database (idp_db). Separate from the business database.
